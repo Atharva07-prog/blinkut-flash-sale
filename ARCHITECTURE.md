@@ -18,6 +18,18 @@ flowchart LR
     OBS --> AI["AI Ops Copilot & MCP Server (:8005)"]
 ```
 
+## Data model
+
+| Table | Holds |
+|---|---|
+| `stores`, `products` | Catalog |
+| `inventory` | Stock per store and product (available, reserved, confirmed, total, version) |
+| `reservations` | Held items with an expiry |
+| `orders`, `order_timeline` | One order per reservation, and its status history |
+| `idempotency_keys`, `webhook_receipts` | Block duplicate requests |
+| `outbox_events`, `processed_events`, `dlq_events` | Event delivery and dead letters |
+| `catalog_read_model` | Fast read copy of stock |
+
 ## 2. Consistency Model
 
 Blinkut intentionally uses **hybrid consistency** — strong where money/stock is lost, eventual where reads must survive massive spikes:
@@ -65,12 +77,12 @@ When 3,000+ RPS hit at 8:00 PM:
 ## 6. Walkthrough Q&A Notes
 
 ### Why Redis Streams over Kafka / RabbitMQ / SQS?
-- **Operational simplicity**: Single lightweight binary with `AOF` durability, consumer groups (`XREADGROUP`), explicit acks (`XACK`), pending entry tracking (`XPENDING`), and claim recovery (`XAUTOCLAIM`) — and it doubles as our L2 catalog cache.
+- **Operational simplicity**: Single lightweight binary with optional `AOF` durability (off on the free live instance), consumer groups (`XREADGROUP`), explicit acks (`XACK`), pending entry tracking (`XPENDING`), and claim recovery (`XAUTOCLAIM`) — and it doubles as our L2 catalog cache.
 - **Trade-off**: Kafka/Redpanda shines for multi-TB long-term retention, higher fan-out consumer counts, and tiered storage. Because we isolate broker operations behind `shared/broker.py`, swapping to Kafka/Redpanda requires only a new adapter class without touching any service logic.
 
 ### Hardest Race Condition Hit
 1. **SQLite/DB write contention + duplicate concurrent checkout**: Under high concurrency, two requests with the same `Idempotency-Key` could both pass the initial read check and race to create two orders. We fixed it by re-checking `idempotency_keys` **inside the serialized write transaction** and placing a `UNIQUE` constraint on `orders.reservation_id`.
-2. **Benchmark bottleneck discovered**: Initially our `reserve` path opened/closed SQLite per query and polled the outbox + catalog projector synchronously, collapsing throughput to `16.1 RPS` (`p95 = 29.5s`). Moving to persistent WAL connection reuse and true async background projection jumped throughput **28× to `450 RPS` (`p95 = 162 ms`)** with zero oversell.
+2. **Two checkouts, one reservation:** with different keys, both could see no order and both insert. The `UNIQUE` constraint rejected one with a `500`; it now returns the existing order.
 3. **Late payment webhook vs TTL expiry**: If a reservation expires at `t=120s` and the payment webhook arrives at `t=121s`, confirming would oversell a released unit. Our saga catches the invalid reservation state and records `COMPENSATION_REFUND_NEEDED` rather than ever overselling.
 
 ### What Breaks First at 10× Scale (30,000 RPS)?

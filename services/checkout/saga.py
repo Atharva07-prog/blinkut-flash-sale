@@ -154,75 +154,82 @@ class CheckoutSaga:
             "idempotent_replay": False,
         }
 
-        with self.db.transaction(immediate=True) as cur:
-            # Double-check inside write tx for concurrent duplicate Idempotency-Key
-            cur.execute(
-                self.db._adapt_sql(
-                    "SELECT response_status, response_json FROM idempotency_keys WHERE scope = ? AND idem_key = ?"
-                ),
-                (scope, idempotency_key),
-            )
-            race_idem = cur.fetchone()
-            if race_idem is not None:
-                cached = json.loads(race_idem["response_json"])
-                cached["idempotent_replay"] = True
-                return cached, int(race_idem["response_status"]), True
+        try:
+            with self.db.transaction(immediate=True) as cur:
+                # Double-check inside write tx for concurrent duplicate Idempotency-Key
+                cur.execute(
+                    self.db._adapt_sql(
+                        "SELECT response_status, response_json FROM idempotency_keys WHERE scope = ? AND idem_key = ?"
+                    ),
+                    (scope, idempotency_key),
+                )
+                race_idem = cur.fetchone()
+                if race_idem is not None:
+                    cached = json.loads(race_idem["response_json"])
+                    cached["idempotent_replay"] = True
+                    return cached, int(race_idem["response_status"]), True
 
-            cur.execute(
-                self.db._adapt_sql(
-                    """
-                    INSERT INTO orders (
-                        id, user_id, reservation_id, store_id, product_id, qty,
-                        amount_cents, status, payment_id, idempotency_key, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?)
-                    """
-                ),
-                (
-                    order_id,
-                    user_id,
-                    reservation_id,
-                    reservation["store_id"],
-                    reservation["product_id"],
-                    int(reservation["qty"]),
-                    amount_cents,
-                    payment_id,
-                    idempotency_key,
-                    now,
-                    now,
-                ),
-            )
-            self._add_timeline(cur, order_id, "RESERVATION_VERIFIED", f"Reservation {reservation_id} locked")
-            self._add_timeline(cur, order_id, "PAYMENT_INITIATED", f"Payment intent {payment_id} created (INR {amount_cents/100:.2f})")
+                cur.execute(
+                    self.db._adapt_sql(
+                        """
+                        INSERT INTO orders (
+                            id, user_id, reservation_id, store_id, product_id, qty,
+                            amount_cents, status, payment_id, idempotency_key, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING_PAYMENT', ?, ?, ?, ?)
+                        """
+                    ),
+                    (
+                        order_id,
+                        user_id,
+                        reservation_id,
+                        reservation["store_id"],
+                        reservation["product_id"],
+                        int(reservation["qty"]),
+                        amount_cents,
+                        payment_id,
+                        idempotency_key,
+                        now,
+                        now,
+                    ),
+                )
+                self._add_timeline(cur, order_id, "RESERVATION_VERIFIED", f"Reservation {reservation_id} locked")
+                self._add_timeline(cur, order_id, "PAYMENT_INITIATED", f"Payment intent {payment_id} created (INR {amount_cents/100:.2f})")
 
-            cur.execute(
-                self.db._adapt_sql(
-                    """
-                    INSERT INTO idempotency_keys (scope, idem_key, request_hash, response_status, response_json, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                    """
-                ),
-                (scope, idempotency_key, req_hash, 200, json.dumps(order_response), now),
-            )
+                cur.execute(
+                    self.db._adapt_sql(
+                        """
+                        INSERT INTO idempotency_keys (scope, idem_key, request_hash, response_status, response_json, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """
+                    ),
+                    (scope, idempotency_key, req_hash, 200, json.dumps(order_response), now),
+                )
 
-            event = build_event(
-                event_type="order.created",
-                aggregate_type="order",
-                aggregate_id=order_id,
-                product_id=reservation["product_id"],
-                store_id=reservation["store_id"],
-                version=1,
-                correlation_id=correlation_id_var.get("-"),
-                payload={
-                    "order_id": order_id,
-                    "user_id": user_id,
-                    "reservation_id": reservation_id,
-                    "payment_id": payment_id,
-                    "qty": int(reservation["qty"]),
-                    "amount_cents": amount_cents,
-                    "status": "PENDING_PAYMENT",
-                },
-            )
-            self._insert_outbox(cur, event)
+                event = build_event(
+                    event_type="order.created",
+                    aggregate_type="order",
+                    aggregate_id=order_id,
+                    product_id=reservation["product_id"],
+                    store_id=reservation["store_id"],
+                    version=1,
+                    correlation_id=correlation_id_var.get("-"),
+                    payload={
+                        "order_id": order_id,
+                        "user_id": user_id,
+                        "reservation_id": reservation_id,
+                        "payment_id": payment_id,
+                        "qty": int(reservation["qty"]),
+                        "amount_cents": amount_cents,
+                        "status": "PENDING_PAYMENT",
+                    },
+                )
+                self._insert_outbox(cur, event)
+        except Exception:
+            # A concurrent checkout for the same reservation won the UNIQUE constraint.
+            winner = self.db.fetchone("SELECT * FROM orders WHERE reservation_id = ?", (reservation_id,))
+            if winner is None or winner["user_id"] != user_id:
+                raise
+            return self._format_order(winner), 200, True
 
         SAGA_TRANSITIONS_TOTAL.labels(state="initiated").inc()
         log_event(
