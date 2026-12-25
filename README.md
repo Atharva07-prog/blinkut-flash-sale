@@ -122,3 +122,5 @@ MCP tools: `query_incident`, `get_dlq_events`, `replay_dlq`, `audit_inventory_in
 - Git history starts on 25 Dec; the project was built locally first.
 
 See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the design and trade-offs.
+
+Admin-Token to Unlock file is 6c719e4aaf8227de3de3195b3ff92728
