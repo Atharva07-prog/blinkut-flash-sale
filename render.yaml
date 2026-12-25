@@ -8,11 +8,11 @@ services:
       - key: RUN_MODE
         value: unified
       - key: DB_BACKEND
-        value: sqlite
+        value: postgres
       - key: SQLITE_PATH
         value: /app/data/blinkut.db
       - key: BROKER_BACKEND
-        value: sqlite
+        value: redis
       - key: ENABLE_EVAL_SETUP
         value: "true"
       - key: PAYMENT_WEBHOOK_SECRET
