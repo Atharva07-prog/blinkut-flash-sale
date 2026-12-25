@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "blinkut-gateway"
+    static_configs: [{ targets: ["gateway:8000"] }]
+  - job_name: "blinkut-catalog"
+    static_configs: [{ targets: ["catalog:8001"] }]
+  - job_name: "blinkut-inventory"
+    static_configs: [{ targets: ["inventory:8002"] }]
+  - job_name: "blinkut-checkout"
+    static_configs: [{ targets: ["checkout:8003"] }]
+  - job_name: "blinkut-notification"
+    static_configs: [{ targets: ["notification:8004"] }]
+  - job_name: "blinkut-aiops"
+    static_configs: [{ targets: ["aiops:8005"] }]

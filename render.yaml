@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: blinkut-flash-sale
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: RUN_MODE
+        value: unified
+      - key: DB_BACKEND
+        value: sqlite
+      - key: SQLITE_PATH
+        value: /app/data/blinkut.db
+      - key: BROKER_BACKEND
+        value: sqlite
+      - key: ENABLE_EVAL_SETUP
+        value: "true"
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_API_TOKEN
+        generateValue: true
+      - key: INTERNAL_SERVICE_TOKEN
+        generateValue: true

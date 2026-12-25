@@ -1,0 +1,53 @@
+{
+  "title": "Blinkut Flash Sale · RED & Zero-Oversell Dashboard",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Oversell Count (Must Be 0)",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [{ "expr": "blinkut_inventory_oversell_count" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Request Rate (RPS) by Service & Status",
+      "gridPos": { "x": 6, "y": 0, "w": 10, "h": 8 },
+      "targets": [{ "expr": "sum by (service, status) (rate(blinkut_http_requests_total[1m]))" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latency p95 (seconds)",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, service) (rate(blinkut_http_request_duration_seconds_bucket[1m])))" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Reservations by Outcome (reserved / sold_out / shed)",
+      "gridPos": { "x": 0, "y": 4, "w": 6, "h": 8 },
+      "targets": [{ "expr": "sum by (outcome) (rate(blinkut_inventory_reservations_total[1m]))" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Consumer Lag & DLQ Depth",
+      "gridPos": { "x": 6, "y": 8, "w": 10, "h": 6 },
+      "targets": [
+        { "expr": "blinkut_consumer_lag_events" },
+        { "expr": "blinkut_dlq_depth" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Cache Hit vs Miss Rate",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 6 },
+      "targets": [{ "expr": "sum by (tier, outcome) (rate(blinkut_cache_lookups_total[1m]))" }]
+    }
+  ]
+}

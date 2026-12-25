@@ -1,0 +1,93 @@
+{{- range $name, $svc := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blinkut-{{ $name }}
+  labels:
+    app: blinkut-{{ $name }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: blinkut-{{ $name }}
+  template:
+    metadata:
+      labels:
+        app: blinkut-{{ $name }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "{{ $svc.port }}"
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["uvicorn", "{{ $svc.module }}", "--host", "0.0.0.0", "--port", "{{ $svc.port }}"]
+          ports:
+            - containerPort: {{ $svc.port }}
+          readinessProbe:
+            httpGet: { path: /health, port: {{ $svc.port }} }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: {{ $svc.port }} }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          env:
+            - name: DB_BACKEND
+              value: {{ $.Values.env.DB_BACKEND | quote }}
+            - name: BROKER_BACKEND
+              value: {{ $.Values.env.BROKER_BACKEND | quote }}
+            - name: ENABLE_EVAL_SETUP
+              value: {{ $.Values.env.ENABLE_EVAL_SETUP | quote }}
+            - name: PAYMENT_WEBHOOK_SECRET
+              value: {{ $.Values.env.PAYMENT_WEBHOOK_SECRET | quote }}
+            - name: INVENTORY_SERVICE_URL
+              value: "http://blinkut-inventory:8002"
+            - name: CATALOG_SERVICE_URL
+              value: "http://blinkut-catalog:8001"
+            - name: CHECKOUT_SERVICE_URL
+              value: "http://blinkut-checkout:8003"
+            - name: NOTIFICATION_SERVICE_URL
+              value: "http://blinkut-notification:8004"
+            - name: AIOPS_SERVICE_URL
+              value: "http://blinkut-aiops:8005"
+            {{- range $k, $v := $svc.extraEnv }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blinkut-{{ $name }}
+spec:
+  selector:
+    app: blinkut-{{ $name }}
+  ports:
+    - port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+{{- if $svc.hpa }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: blinkut-{{ $name }}-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: blinkut-{{ $name }}
+  minReplicas: {{ $svc.hpa.minReplicas }}
+  maxReplicas: {{ $svc.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $svc.hpa.targetCPU }}
+{{- end }}
+{{- end }}

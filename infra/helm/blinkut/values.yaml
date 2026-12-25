@@ -1,0 +1,43 @@
+image:
+  repository: ghcr.io/your-username/blinkut-flash-sale
+  tag: latest
+  pullPolicy: IfNotPresent
+
+env:
+  DB_BACKEND: postgres
+  BROKER_BACKEND: redis
+  ENABLE_EVAL_SETUP: "true"
+  PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+  STREAM_PARTITIONS: "8"
+
+services:
+  gateway:
+    replicas: 3
+    port: 8000
+    module: services.gateway.main:app
+    extraEnv:
+      GATEWAY_MODE: proxy
+    hpa: { minReplicas: 3, maxReplicas: 12, targetCPU: 65 }
+  catalog:
+    replicas: 3
+    port: 8001
+    module: services.catalog.main:app
+    hpa: { minReplicas: 3, maxReplicas: 10, targetCPU: 65 }
+  inventory:
+    replicas: 2
+    port: 8002
+    module: services.inventory.main:app
+    hpa: { minReplicas: 2, maxReplicas: 8, targetCPU: 60 }
+  checkout:
+    replicas: 3
+    port: 8003
+    module: services.checkout.main:app
+    hpa: { minReplicas: 3, maxReplicas: 10, targetCPU: 65 }
+  notification:
+    replicas: 2
+    port: 8004
+    module: services.notification.main:app
+  aiops:
+    replicas: 1
+    port: 8005
+    module: services.aiops.main:app

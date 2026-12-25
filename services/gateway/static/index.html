@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blinkut Flash Sale · Zero-Oversell Ops Console</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: #253047;
+      --text: #e6ecf8;
+      --muted: #8b9bb4;
+      --accent: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top right, #182136, var(--bg) 55%);
+      color: var(--text); min-height: 100vh;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 24px; border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 20, 0.85); backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
+    .brand span.bolt { color: var(--accent); font-size: 22px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    }
+    .pill.ok { color: #86efac; border-color: #166534; background: #052e16; }
+    .pill.warn { color: #fde047; border-color: #854d0e; background: #422006; }
+    .pill.bad { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+    main { max-width: 1320px; margin: 0 auto; padding: 20px 24px 60px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin-bottom: 16px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    h2 { font-size: 15px; font-weight: 700; margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    button {
+      background: var(--accent); color: #111827; border: none; border-radius: 8px;
+      padding: 8px 12px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.06); }
+    button.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: #7f1d1d; color: #fee2e2; border: 1px solid #b91c1c; }
+    button.green { background: #14532d; color: #dcfce7; border: 1px solid #16a34a; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input, select {
+      background: #0d121c; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(37, 48, 71, 0.65); }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    pre {
+      background: #0a0d13; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; margin: 8px 0 0;
+      color: #dbeafe; line-height: 1.5; max-height: 290px;
+    }
+    .badge { padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .badge-flash { background: #422006; color: #fde047; }
+    .badge-ok { background: #052e16; color: #86efac; }
+    .badge-fail { background: #450a0a; color: #fca5a5; }
+    .badge-pend { background: #172554; color: #93c5fd; }
+    a { color: var(--blue); text-decoration: none; }
+  </style>
+  <style>.next{outline:3px solid #fff;outline-offset:2px;} button:disabled{cursor:not-allowed;}</style>
+  <style>
+    .card{border-radius:16px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 6px 0 rgba(0,0,0,.45),0 18px 30px rgba(0,0,0,.45);
+      background-image:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,0) 55%);transition:transform .2s,box-shadow .2s;}
+    @media (hover:hover){.card:hover{transform:translateY(-3px);box-shadow:0 1px 0 rgba(255,255,255,.1) inset,0 9px 0 rgba(0,0,0,.4),0 26px 40px rgba(0,0,0,.5);}}
+    button{box-shadow:0 1px 0 rgba(255,255,255,.3) inset,0 5px 0 rgba(0,0,0,.55),0 8px 14px rgba(0,0,0,.35);transition:transform .08s,box-shadow .08s;}
+    button:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.55),0 2px 4px rgba(0,0,0,.3);}
+    button:disabled{box-shadow:0 2px 0 rgba(0,0,0,.4);}
+    input,select,pre{box-shadow:0 3px 8px rgba(0,0,0,.5) inset;}
+    @media (prefers-reduced-motion:reduce){.card,button{transition:none}.card:hover{transform:none}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="bolt">⚡</span> Blinkut Flash Sale
+      <span class="pill ok" id="hdr-oversell">Oversell: 0</span>
+      <span class="pill" id="hdr-cache">CQRS Read Model</span>
+    </div>
+    <div class="row" style="margin:0;">
+      <input id="admin-token-input" type="password" placeholder="Admin token (ops/demo)" style="width:170px;padding:5px 9px;font-size:12px;" />
+      <button class="secondary" onclick="saveAdminToken()" style="padding:5px 9px;">Unlock</button>
+      <span class="pill" id="admin-status">Locked</span>
+      <a class="pill" href="/docs" target="_blank">OpenAPI /docs</a>
+      <a class="pill" href="/metrics" target="_blank">Prometheus /metrics</a>
+      <a class="pill" href="/health" target="_blank">/health</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card" style="margin-bottom:16px;">
+      <strong>How to try it:</strong> Unlock (top bar) → 1. Reserve → 2. Checkout → Pay or Fail
+    </div>
+    <div class="kpi-grid">
+      <div class="card">
+        <div class="kpi-label">Oversell Count</div>
+        <div class="kpi-val" style="color:var(--green);" id="kpi-oversell">0</div>
+        <div class="kpi-sub" id="kpi-skus">0 SKUs invariant-verified</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Total Requests</div>
+        <div class="kpi-val" id="kpi-reqs">0</div>
+        <div class="kpi-sub" id="kpi-errs">Error rate: 0% · 429s: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Latency (p50 / p95)</div>
+        <div class="kpi-val" style="color:var(--blue);" id="kpi-lat">0 / 0 ms</div>
+        <div class="kpi-sub" id="kpi-p99">p99: 0 ms</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Outbox Published</div>
+        <div class="kpi-val" style="color:var(--purple);" id="kpi-outbox">0</div>
+        <div class="kpi-sub" id="kpi-pending">Pending: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Orders (Confirmed / Failed)</div>
+        <div class="kpi-val" id="kpi-orders">0 / 0</div>
+        <div class="kpi-sub" id="kpi-notifs">Notifications sent: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">DLQ / Consumer Lag</div>
+        <div class="kpi-val" id="kpi-dlq">0</div>
+        <div class="kpi-sub" id="kpi-lag">Lag: 0 events</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>
+          <span>🛒 Live Flash Drop & Checkout Saga</span>
+          <div class="row" style="margin:0;">
+            <select id="store-select"></select>
+            <button class="secondary" onclick="loadProducts()">Refresh</button>
+          </div>
+        </h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Product</th><th>Price</th><th>Available</th><th>Reserved</th><th>Confirmed</th><th>Action</th></tr>
+            </thead>
+            <tbody id="product-rows"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+          <div id="step-msg" style="margin-bottom:10px;color:var(--blue);font-weight:600;"></div>
+          <div class="row">
+            <span class="pill" id="active-state">No active reservation</span>
+            <button id="btn-checkout" onclick="doCheckout()" disabled>2. Checkout</button>
+            <button id="btn-pay-ok" class="green" onclick="triggerWebhook(true)" disabled>3a. Payment succeeds</button>
+            <button id="btn-pay-fail" class="danger" onclick="triggerWebhook(false)" disabled>3b. Payment fails</button>
+          </div>
+          <pre id="flow-log">Click "Reserve" on any product above to run the full Reservation → Saga → Signed Webhook flow live.</pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>🤖 AI Ops Copilot (M7)</span>
+          <button class="secondary" onclick="simulate2003()">Simulate 20:03 Spike</button>
+        </h2>
+        <div class="row">
+          <input id="ai-q" style="flex:1;" value="Why did checkout errors spike at 20:03?" />
+          <button onclick="askAi()">Ask Copilot</button>
+        </div>
+        <pre id="ai-out">Click "Simulate 20:03 Spike" then "Ask Copilot" to diagnose correlated logs, RED metrics, lag, and DLQ state.</pre>
+
+        <h2 style="margin-top:16px;">
+          <span>🧯 Dead-Letter Queue (G2) & Replay</span>
+          <div class="row" style="margin:0;">
+            <button class="danger" onclick="injectPoison()">Inject Poison</button>
+            <button class="green" onclick="replayDlq()">Replay DLQ</button>
+            <button class="secondary" onclick="replayCatalog()">Replay CQRS</button>
+          </div>
+        </h2>
+        <pre id="dlq-out" style="max-height:110px;">DLQ empty.</pre>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2><span>📍 Bonus: Nearest-Store Fulfillment Lookup</span></h2>
+        <div class="row">
+          <select id="nearest-store"></select>
+          <input id="nearest-prod" value="prod-sweets-box" style="width:170px;" />
+          <button onclick="findNearest()">Find Nearest Stock</button>
+        </div>
+        <pre id="nearest-out" style="max-height:160px;">store-001 has 0 units of prod-sweets-box seeded by default — try finding the nearest store!</pre>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>📈 Bonus: Restock Velocity Suggestions</span>
+          <button class="secondary" onclick="loadRestock()">Refresh</button>
+        </h2>
+        <div style="overflow-x:auto; max-height:185px;">
+          <table>
+            <thead><tr><th>Store</th><th>Product</th><th>Avail</th><th>Vel/m</th><th>Urgency</th><th>Rec Qty</th></tr></thead>
+            <tbody id="restock-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let userToken = null;
+    let activeResId = null;
+    let activeOrderId = null;
+    let adminToken = sessionStorage.getItem('blinkut_admin_token') || '';
+
+    function adminHeaders(extra = {}) {
+      const h = {...extra};
+      if (adminToken) h['X-Admin-Token'] = adminToken;
+      return h;
+    }
+
+    function setStep(msg, ids = []) {
+      document.getElementById('step-msg').textContent = msg;
+      document.querySelectorAll('.next').forEach(e => e.classList.remove('next'));
+      ids.forEach(i => document.getElementById(i).classList.add('next'));
+    }
+
+    async function saveAdminToken() {
+      adminToken = document.getElementById('admin-token-input').value.trim();
+      const statusEl = document.getElementById('admin-status');
+      if (!adminToken) {
+        sessionStorage.removeItem('blinkut_admin_token');
+        statusEl.textContent = 'Locked';
+        statusEl.className = 'pill';
+        setStep('Enter the admin token and click Unlock first.', ['admin-token-input']);
+        loadProducts();
+        return;
+      }
+      const resp = await fetch('/api/ops/overview', {headers: adminHeaders()});
+      if (resp.ok) {
+        sessionStorage.setItem('blinkut_admin_token', adminToken);
+        statusEl.textContent = 'Admin ✓';
+        statusEl.className = 'pill ok';
+        setStep('Unlocked. Click "1. Reserve" next to a product.');
+        loadProducts();
+        document.getElementById('flow-log').textContent = 'Admin unlocked. Click "1. Reserve" on any product to start.';
+        await refreshOps();
+        await loadDlq();
+      } else {
+        let msg = `Unlock failed (${resp.status})`;
+        try {
+          const err = await resp.json();
+          if (err.detail) msg = `${err.detail} (${resp.status})`;
+        } catch (_) {}
+        sessionStorage.removeItem('blinkut_admin_token');
+        adminToken = '';
+        statusEl.textContent = resp.status === 403 ? 'Server token unset' : 'Wrong token';
+        statusEl.className = 'pill bad';
+        setStep('Unlock failed. Check the token and try again.', ['admin-token-input']);
+        loadProducts();
+        document.getElementById('flow-log').textContent = msg;
+      }
+    }
+
+    async function ensureToken() {
+      if (userToken) return userToken;
+      const r = await fetch('/api/auth/token', {
+        method: 'POST', headers: adminHeaders({'Content-Type': 'application/json'}),
+        body: JSON.stringify({user_id: 'demo-console-user'})
+      });
+      if (!r.ok) {
+        document.getElementById('flow-log').textContent = `Admin token required (${r.status}). Enter ADMIN_API_TOKEN in the top bar and click Unlock.`;
+        throw new Error('Admin token required');
+      }
+      const d = await r.json();
+      userToken = d.token;
+      return userToken;
+    }
+
+    async function loadStores() {
+      const r = await fetch('/api/stores');
+      const d = await r.json();
+      const s1 = document.getElementById('store-select');
+      const s2 = document.getElementById('nearest-store');
+      s1.innerHTML = d.stores.slice(0, 6).map(s => `<option value="${s.id}">${s.id} · ${s.city}</option>`).join('');
+      s2.innerHTML = d.stores.slice(0, 6).map(s => `<option value="${s.id}">${s.id} · ${s.city}</option>`).join('');
+      if (d.stores.some(s => s.id === 'store-001')) s1.value = s2.value = 'store-001';
+      loadProducts();
+    }
+
+    async function loadProducts() {
+      const storeId = document.getElementById('store-select').value || 'store-001';
+      const r = await fetch(`/api/stores/${storeId}/products`);
+      const xCache = r.headers.get('X-Cache') || '-';
+      document.getElementById('hdr-cache').textContent = `CQRS Cache: ${xCache}`;
+      const d = await r.json();
+      const tbody = document.getElementById('product-rows');
+      tbody.innerHTML = d.products.map(p => `
+        <tr>
+          <td><strong>${p.name}</strong> ${p.flash_sale ? '<span class="badge badge-flash">FLASH</span>' : ''}<br><span style="color:var(--muted);font-size:11px;">${p.product_id}</span></td>
+          <td>₹${(p.price_cents/100).toFixed(0)}</td>
+          <td><strong>${p.available_stock}</strong></td>
+          <td>${p.reserved_stock}</td>
+          <td>${p.confirmed_stock}</td>
+          <td><button ${(p.available_stock <= 0 || !adminToken) ? 'disabled' : ''} title="${adminToken ? '' : 'Unlock first'}" onclick="doReserve('${p.store_id}','${p.product_id}')">1. Reserve</button>${adminToken ? '' : '<br><small>Unlock first</small>'}${p.available_stock <= 0 ? '<br><small>Sold out</small>' : ''}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function doReserve(storeId, productId) {
+      const tok = await ensureToken();
+      const r = await fetch('/api/cart/reserve', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}`},
+        body: JSON.stringify({store_id: storeId, product_id: productId, qty: 1})
+      });
+      const d = await r.json();
+      document.getElementById('flow-log').textContent = `RESERVE (${r.status}):\n` + JSON.stringify(d, null, 2);
+      if (r.ok) {
+        activeResId = d.reservation_id;
+        activeOrderId = null;
+        document.getElementById('active-state').textContent = `Reserved: ${activeResId.slice(0,14)}…`;
+        document.getElementById('btn-checkout').disabled = false;
+        document.getElementById('btn-pay-ok').disabled = true;
+        document.getElementById('btn-pay-fail').disabled = true;
+        setStep('1 item is held for you. Now click "2. Checkout".', ['btn-checkout']);
+        loadProducts(); refreshOps();
+      } else {
+        setStep(`Could not reserve: ${d.detail || r.status}`);
+      }
+    }
+
+    async function doCheckout() {
+      const tok = await ensureToken();
+      const idemKey = `idem_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+      const r = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}`, 'Idempotency-Key': idemKey},
+        body: JSON.stringify({reservation_id: activeResId})
+      });
+      const d = await r.json();
+      document.getElementById('flow-log').textContent = `CHECKOUT (${r.status}, Idempotency-Key=${idemKey}):\n` + JSON.stringify(d, null, 2);
+      if (r.ok) {
+        activeOrderId = d.id;
+        document.getElementById('active-state').textContent = `Order: ${activeOrderId.slice(0,14)}… (${d.status})`;
+        document.getElementById('btn-pay-ok').disabled = false;
+        document.getElementById('btn-pay-fail').disabled = false;
+        setStep('Order created. Now choose whether the payment succeeds or fails.', ['btn-pay-ok','btn-pay-fail']);
+        refreshOps();
+      } else {
+        setStep(`Checkout failed: ${d.detail || r.status}. Reserve again.`);
+      }
+    }
+
+    async function triggerWebhook(succeed) {
+      const tok = await ensureToken();
+      const r = await fetch(`/api/demo/trigger-webhook/${activeOrderId}?succeed=${succeed}`, {
+        method: 'POST', headers: adminHeaders()
+      });
+      const wh = await r.json();
+      const ord = await (await fetch(`/api/orders/${activeOrderId}`, {
+        headers: {'Authorization': `Bearer ${tok}`}
+      })).json();
+      document.getElementById('active-state').textContent = `Order: ${activeOrderId.slice(0,14)}… (${ord.status || r.status})`;
+      document.getElementById('flow-log').textContent =
+        `SIGNED WEBHOOK (${r.status}): ${JSON.stringify(wh)}\n\nGET /api/orders/${activeOrderId}:\n` + JSON.stringify(ord, null, 2);
+      if (r.ok) {
+        setStep(succeed ? 'Payment done: the item is now sold.' : 'Payment failed: the item is back in stock.');
+        ['btn-checkout','btn-pay-ok','btn-pay-fail'].forEach(i => document.getElementById(i).disabled = true);
+      } else {
+        setStep(`Payment step failed (${r.status}).`);
+      }
+      loadProducts(); refreshOps(); loadRestock();
+    }
+
+    async function refreshOps() {
+      if (!adminToken) return;
+      const resp = await fetch('/api/ops/overview', {headers: adminHeaders()});
+      if (!resp.ok) return;
+      const d = await resp.json();
+      const overEl = document.getElementById('kpi-oversell');
+      overEl.textContent = d.oversell_count;
+      overEl.style.color = d.oversell_count === 0 ? 'var(--green)' : 'var(--red)';
+      document.getElementById('hdr-oversell').textContent = `Oversell: ${d.oversell_count}`;
+      document.getElementById('hdr-oversell').className = d.oversell_count === 0 ? 'pill ok' : 'pill bad';
+      document.getElementById('kpi-skus').textContent = `${d.checked_skus} SKUs invariant-verified`;
+      document.getElementById('kpi-reqs').textContent = d.red_metrics.total_requests;
+      document.getElementById('kpi-errs').textContent = `Error rate: ${d.red_metrics.error_rate_pct}% · 429s: ${d.red_metrics.total_429}`;
+      document.getElementById('kpi-lat').textContent = `${d.red_metrics.p50_ms} / ${d.red_metrics.p95_ms} ms`;
+      document.getElementById('kpi-p99').textContent = `p99: ${d.red_metrics.p99_ms} ms`;
+      document.getElementById('kpi-outbox').textContent = d.outbox.published;
+      document.getElementById('kpi-pending').textContent = `Pending: ${d.outbox.pending}`;
+      document.getElementById('kpi-orders').textContent = `${d.orders.confirmed} / ${d.orders.failed}`;
+      document.getElementById('kpi-notifs').textContent = `Notifications sent: ${d.notifications_sent}`;
+      document.getElementById('kpi-dlq').textContent = d.dlq_depth;
+      const totalLag = Object.values(d.consumer_lag || {}).reduce((a,b) => a+b, 0);
+      document.getElementById('kpi-lag').textContent = `Lag: ${totalLag} events`;
+    }
+
+    async function loadDlq() {
+      if (!adminToken) {
+        document.getElementById('dlq-out').textContent = 'Locked (enter ADMIN_API_TOKEN in the header to inspect/replay DLQ).';
+        return;
+      }
+      const resp = await fetch('/api/ops/dlq', {headers: adminHeaders()});
+      if (!resp.ok) {
+        document.getElementById('dlq-out').textContent = `DLQ access denied (${resp.status}).`;
+        return;
+      }
+      const d = await resp.json();
+      document.getElementById('dlq-out').textContent = d.count ? JSON.stringify(d.dlq.slice(0,5), null, 2) : 'DLQ empty (0 DEAD events).';
+    }
+
+    async function injectPoison() {
+      const d = await (await fetch('/api/ops/dlq/inject-poison', {method:'POST', headers: adminHeaders()})).json();
+      await loadDlq(); await refreshOps();
+    }
+
+    async function replayDlq() {
+      const d = await (await fetch('/api/ops/dlq/replay', {
+        method:'POST', headers: adminHeaders({'Content-Type':'application/json'}), body: JSON.stringify({})
+      })).json();
+      document.getElementById('dlq-out').textContent = `Replayed ${d.replayed_count} event(s):\n` + JSON.stringify(d, null, 2);
+      await refreshOps();
+    }
+
+    async function replayCatalog() {
+      const d = await (await fetch('/api/ops/replay-catalog', {method:'POST', headers: adminHeaders()})).json();
+      document.getElementById('dlq-out').textContent = `CQRS Read Model Rebuilt:\n` + JSON.stringify(d, null, 2);
+      loadProducts();
+    }
+
+    async function simulate2003() {
+      const r = await fetch('/api/aiops/simulate-incident', {method:'POST', headers: adminHeaders()});
+      const d = await r.json();
+      document.getElementById('ai-out').textContent = r.ok
+        ? `Seeded ${d.seeded_events} correlated log events for window ${d.incident_window}. Now click Ask Copilot!`
+        : `Admin token required (${r.status}): ${JSON.stringify(d)}`;
+    }
+
+    async function askAi() {
+      const q = document.getElementById('ai-q').value;
+      const r = await fetch('/api/aiops/ask', {
+        method:'POST', headers: adminHeaders({'Content-Type':'application/json'}), body: JSON.stringify({question: q})
+      });
+      const d = await r.json();
+      document.getElementById('ai-out').textContent = r.ok ? d.answer : `Admin token required (${r.status}): ${JSON.stringify(d)}`;
+    }
+
+    async function findNearest() {
+      const s = document.getElementById('nearest-store').value;
+      const p = document.getElementById('nearest-prod').value;
+      const d = await (await fetch(`/api/stores/${s}/nearest-stock/${p}`)).json();
+      document.getElementById('nearest-out').textContent = JSON.stringify(d, null, 2);
+    }
+
+    async function loadRestock() {
+      const d = await (await fetch('/api/analytics/restock-suggestions')).json();
+      const tbody = document.getElementById('restock-rows');
+      tbody.innerHTML = d.suggestions.slice(0, 8).map(r => `
+        <tr>
+          <td>${r.store_id}</td><td>${r.product_id}</td><td>${r.available_stock}</td>
+          <td>${r.velocity_per_min}</td>
+          <td><span class="badge ${r.urgency==='CRITICAL'?'badge-fail':r.urgency==='HIGH'?'badge-flash':'badge-pend'}">${r.urgency}</span></td>
+          <td>+${r.recommended_restock_qty}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('store-select').addEventListener('change', loadProducts);
+    if (adminToken) {
+      document.getElementById('admin-token-input').value = adminToken;
+      saveAdminToken();
+    }
+    if (!adminToken) setStep('Enter the admin token and click Unlock first.', ['admin-token-input']);
+    loadStores(); refreshOps(); loadDlq(); loadRestock();
+    setInterval(() => { refreshOps(); loadDlq(); }, 4000);
+  </script>
+</body>
+</html>

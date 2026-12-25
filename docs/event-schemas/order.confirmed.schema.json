@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/schemas/order.confirmed.json",
+  "title": "order.confirmed payload",
+  "type": "object",
+  "required": ["order_id", "user_id", "reservation_id", "qty", "amount_cents"],
+  "properties": {
+    "order_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "reservation_id": { "type": "string" },
+    "qty": { "type": "integer", "minimum": 1 },
+    "amount_cents": { "type": "integer", "minimum": 0 }
+  }
+}

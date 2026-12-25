@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.dev/schemas/inventory.reserved.json",
+  "title": "inventory.reserved payload",
+  "type": "object",
+  "required": ["reservation_id", "user_id", "qty", "expires_at", "available_stock", "reserved_stock", "confirmed_stock"],
+  "properties": {
+    "reservation_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "qty": { "type": "integer", "minimum": 1 },
+    "expires_at": { "type": "number" },
+    "available_stock": { "type": "integer", "minimum": 0 },
+    "reserved_stock": { "type": "integer", "minimum": 0 },
+    "confirmed_stock": { "type": "integer", "minimum": 0 }
+  }
+}

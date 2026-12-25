@@ -1,0 +1,191 @@
+openapi: 3.1.0
+info:
+  title: Blinkut Flash Sale API
+  version: 1.0.0
+  description: |
+    Zero-oversell festival flash-sale platform across 500 dark stores.
+    Implements CQRS read model with caching, atomic inventory reservations with TTL,
+    checkout saga with compensation and HMAC-signed webhooks, transactional outbox,
+    spike protection (rate limiting + waiting room + circuit breaker), and AI Ops copilot.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local API Gateway
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    EvalSetupRequest:
+      type: object
+      required: [store_id, product_id, stock, users]
+      properties:
+        store_id: { type: string, example: "store-001" }
+        product_id: { type: string, example: "prod-diwali-lights" }
+        stock: { type: integer, minimum: 0, example: 100 }
+        users:
+          description: Integer count or list of user objects/IDs
+          oneOf:
+            - type: integer
+            - type: array
+    ReserveRequest:
+      type: object
+      required: [store_id, product_id, qty]
+      properties:
+        store_id: { type: string }
+        product_id: { type: string }
+        qty: { type: integer, minimum: 1, default: 1 }
+    ReserveResponse:
+      type: object
+      properties:
+        reservation_id: { type: string }
+        store_id: { type: string }
+        product_id: { type: string }
+        qty: { type: integer }
+        status: { type: string, enum: [RESERVED] }
+        expires_at: { type: number }
+        version: { type: integer }
+    CheckoutRequest:
+      type: object
+      required: [reservation_id]
+      properties:
+        reservation_id: { type: string }
+        simulate_failure: { type: boolean }
+        auto_webhook: { type: boolean }
+        webhook_delay_ms: { type: integer }
+    OrderResponse:
+      type: object
+      properties:
+        id: { type: string }
+        order_id: { type: string }
+        reservation_id: { type: string }
+        status: { type: string, enum: [PENDING_PAYMENT, CONFIRMED, FAILED, CANCELLED] }
+        amount_cents: { type: integer }
+        timeline:
+          type: array
+          items: { type: object }
+    PaymentWebhookPayload:
+      type: object
+      properties:
+        event_id: { type: string }
+        type: { type: string, example: "payment.succeeded" }
+        order_id: { type: string }
+        payment_id: { type: string }
+        status: { type: string, enum: [succeeded, paid, failed] }
+paths:
+  /api/eval/setup:
+    post:
+      summary: Seed stock and issue test user JWTs (gated by ENABLE_EVAL_SETUP=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvalSetupRequest" }
+      responses:
+        "200": { description: Stock seeded and users created }
+        "403": { description: Eval setup disabled }
+  /api/stores/{storeId}/products:
+    get:
+      summary: List store products from CQRS read model with L1/L2 caching
+      parameters:
+        - name: storeId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Product catalog with X-Cache and X-Catalog-Degraded headers
+        "429":
+          description: Rate limited (includes Retry-After header)
+  /api/stores/{storeId}/nearest-stock/{productId}:
+    get:
+      summary: Bonus - find nearest dark store with available stock
+      parameters:
+        - { name: storeId, in: path, required: true, schema: { type: string } }
+        - { name: productId, in: path, required: true, schema: { type: string } }
+        - { name: min_qty, in: query, schema: { type: integer, default: 1 } }
+      responses:
+        "200": { description: Nearest store and ranked alternatives }
+  /api/analytics/restock-suggestions:
+    get:
+      summary: Bonus - restock recommendations from sales velocity
+      responses:
+        "200": { description: Urgency-ranked restock suggestions }
+  /api/cart/reserve:
+    post:
+      summary: Atomically reserve stock with TTL
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReserveRequest" }
+      responses:
+        "200":
+          description: Reserved successfully
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReserveResponse" }
+        "409": { description: Sold out / insufficient stock }
+        "429": { description: Load shed / waiting room full (Retry-After header set) }
+  /api/checkout:
+    post:
+      summary: Start idempotent checkout saga for a reservation
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutRequest" }
+      responses:
+        "200":
+          description: Order created or replayed idempotently
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderResponse" }
+        "409": { description: Idempotency-Key conflict or invalid reservation state }
+  /api/payments/webhook:
+    post:
+      summary: Receive HMAC-SHA256 signed payment webhook
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          description: "t=<unix seconds>,v1=<hex HMAC-SHA256(secret, '<t>.<raw body>')>"
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentWebhookPayload" }
+      responses:
+        "200": { description: Webhook processed or duplicate ignored }
+        "401": { description: Invalid or stale signature }
+  /api/orders/{id}:
+    get:
+      summary: Get order status and saga timeline
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Order details (status CONFIRMED once paid)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderResponse" }
+        "404": { description: Order not found }
+  /api/aiops/ask:
+    post:
+      summary: Ask AI Ops copilot about spikes, errors, lag, or DLQ state
+      responses:
+        "200": { description: Grounded root-cause analysis with log/metric evidence }
+  /metrics:
+    get:
+      summary: Prometheus RED metrics, cache hit/miss, consumer lag, DLQ depth, oversell gauge
+      responses:
+        "200": { description: Prometheus exposition format }

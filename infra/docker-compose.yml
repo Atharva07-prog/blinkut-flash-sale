@@ -1,0 +1,119 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: blinkut
+      POSTGRES_PASSWORD: blinkut_password
+      POSTGRES_DB: blinkut
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U blinkut"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  inventory:
+    build: ..
+    command: ["uvicorn", "services.inventory.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment: &common_env
+      DB_BACKEND: postgres
+      DATABASE_URL: postgresql://blinkut:blinkut_password@postgres:5432/blinkut
+      BROKER_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
+      ENABLE_EVAL_SETUP: "true"
+      PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+      JWT_SECRET: prod-change-me-jwt
+      ADMIN_API_TOKEN: prod-change-me-admin
+      INTERNAL_SERVICE_TOKEN: prod-change-me-internal
+      INVENTORY_SERVICE_URL: http://inventory:8002
+      CATALOG_SERVICE_URL: http://catalog:8001
+      CHECKOUT_SERVICE_URL: http://checkout:8003
+      NOTIFICATION_SERVICE_URL: http://notification:8004
+      AIOPS_SERVICE_URL: http://aiops:8005
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["8002:8002"]
+
+  catalog:
+    build: ..
+    command: ["uvicorn", "services.catalog.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment: *common_env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["8001:8001"]
+
+  checkout:
+    build: ..
+    command: ["uvicorn", "services.checkout.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment: *common_env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      inventory: { condition: service_started }
+    ports: ["8003:8003"]
+
+  notification:
+    build: ..
+    command: ["uvicorn", "services.notification.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    environment: *common_env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["8004:8004"]
+
+  aiops:
+    build: ..
+    command: ["uvicorn", "services.aiops.main:app", "--host", "0.0.0.0", "--port", "8005"]
+    environment: *common_env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    ports: ["8005:8005"]
+
+  gateway:
+    build: ..
+    command: ["uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *common_env
+      GATEWAY_MODE: proxy
+    depends_on:
+      - inventory
+      - catalog
+      - checkout
+      - notification
+      - aiops
+    ports: ["8000:8000"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:
